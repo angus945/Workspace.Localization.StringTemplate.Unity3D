@@ -15,7 +15,7 @@ Download is an independent explicit operation of the Authoring Framework. Genera
 
 FormatDefinition columns: FormatId, RuleId, StaticParameters. StyleDefinition columns: StyleId, Color, Bold, Italic, Underline, Strikethrough, SizeScale, ExtraTags. Source row identity is retained. Blank unchecked rows and optional trailing empty cells are accepted as worksheet shape; bool values use TRUE/FALSE/empty and decimals are invariant. Preview is not semantic input. Existing compiler validates identities, converters, styles, explicit composite graph, and references. The optional condition-based Composite worksheet is not a supported authoring grammar. No locale alias or conditional expression language is introduced. This version uses the engine's default converter registry and existing invariant numeric policy.
 
-Fingerprint covers actual explicit mappings, typed parameters, admitted external snapshot identity, source identity and generation contract. Native publication must re-resolve current inputs and use the source-aware Authoring admission; a successful render is not a native receipt. Terminal serialization and publication candidate wiring follow in the next implementation slice.
+Fingerprint covers actual explicit mappings, typed parameters, admitted external snapshot identity, source identity and generation contract. Native publication must re-resolve current inputs and use the source-aware Authoring admission; a successful render is not a native receipt. Terminal serialization and publication candidate wiring are provided by the TMP entry below.
 
 ## Dependencies
 
@@ -24,3 +24,11 @@ The adopter supplies the declared Editor Authoring Framework, StringTemplate Pre
 ## Validation
 
 The candidate must compile in an actual Unity Editor composition with compatible dependencies. Verify strict per-locale resolution, cross-locale all-or-nothing generation, deterministic fingerprinting and preserved occurrences. Source commit is not proof of compilation or native publication.
+
+## TMP terminal publication candidate
+
+`TmpLocalizationGeneration.PreparePublication(batch, previouslyOwnedKeys)` converts the entire batch's admitted StyledText into TMP markup. The terminal output includes the plain text, literal-safe markup, a plain UTF-16 code unit → markup source UTF-16 index map, and the original engine reference occurrences (including repeated/composite leaf references). A literal opener is isolated, not treated as a tag. Only admitted local style properties produce markup. Use TMP rich text enabled and parse-control-characters disabled; actual TMP parser/character-index behavior requires native validation. Source coordinates are **not** glyph indices. Consumers resolve actual TMP character indices using the native text information.
+
+The candidate couples its exact terminal outputs with the existing GeneratedLocalizationPublicationPlan. Its generation fingerprint includes the actual generation input, all locale outputs, coordinate maps and reference provenance. Source-aware admission rechecks the accepted template workbook, canonical inputs, ownership and locale coverage; it does not write or mutate anything. To publish, a native target must re-resolve current external input and metadata (regenerate the candidate as needed), call the existing Authoring source-aware current check with the fresh generation fingerprint, and verify destination ownership and native asset state before writing. Do not pass a stale candidate's own fingerprint as proof of current external input.
+
+Product-specific tooltip meaning and semantic IDs are not inferred by this framework. The exact occurrences retain the root parameter IDs for a later product mapping. The product must include any additionally published tooltip metadata in its approved generation/asset contract; this candidate alone does not guarantee atomic native I2+metadata publication. No TMP component, font asset, Runtime assembly, or native write is introduced by this Editor-only component.
