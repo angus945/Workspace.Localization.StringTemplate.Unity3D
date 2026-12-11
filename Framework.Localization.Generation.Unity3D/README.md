@@ -6,7 +6,7 @@ Editor-only optional workflow for **static localized text generation**. The call
 
 `LocalizationGeneration.Generate(context, admittedInputFingerprint, templates, names, requests, untranslatedLabel)`
 
-- `LocalizedTemplateBinding`: engine TemplateId, canonical text key and existing TemplateComponentBinding objects. The same explicit composite structure is used for each locale; translated templates may reorder references.
+- `LocalizedTemplateBinding`: engine TemplateId, canonical text key and existing TemplateComponentBinding objects. The same explicit composite structure is used for each locale; translated templates may reorder references. The optional exact scalar ReferenceStyles mapping applies a caller-selected StyleId only to matching unstyled references; explicit authored styles are preserved. The generator does not infer the product semantics that select the style.
 - `LocalizedNameTableBinding`: engine table identity and mapping from opaque lookup IDs to canonical text keys. Each locale gets a real engine NameTable with exact localized text.
 - `StaticLocalizationRequest`: output key, TemplateId and existing immutable ParameterValues from the caller's formal admission. No second gameplay parameter parser.
 - `LocalizationGenerationBatch`: one complete batch with source identity, input fingerprint, configured locales and successful engine PresentationRenderResult values. Rendered styled text and leaf occurrence provenance are retained without a parallel representation.

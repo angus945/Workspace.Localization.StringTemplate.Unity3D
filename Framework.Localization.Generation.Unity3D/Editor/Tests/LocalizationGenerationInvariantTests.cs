@@ -94,7 +94,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                 await PrepareSource(context,
                     japaneseTemplate: missingKey == "template/root" ? string.Empty : "{Amount:Default}/{Part}/{Part}",
                     japaneseName: missingKey == "name/item" ? string.Empty : "名前",
-                    japanesePart: missingKey == "template/part" ? string.Empty : "[{Value:Label|Accent}]");
+                    japanesePart: missingKey == "template/part" ? string.Empty : "[{Value:Label}]");
                 TmpGeneratedPublicationCandidate candidate = TmpLocalizationGeneration.PreparePublication(
                     Generate(context, 2), Array.Empty<string>());
                 Assert.That(candidate.Outputs.Count, Is.EqualTo(2));
@@ -189,7 +189,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
 
         private static async Task PrepareSource(LocalizationCatalogContext context,
             string japaneseTemplate = "{Amount:Default}/{Part}/{Part}", string japaneseName = "名前",
-            string japanesePart = "[{Value:Label|Accent}]")
+            string japanesePart = "[{Value:Label}]")
         {
             CanonicalBatchDecision[] decisions = {
                 Term("template/root", "😀{Part} {Amount:Default}", japaneseTemplate),
@@ -223,7 +223,8 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                     new TemplateComponentBinding("Part", "PartTemplate",
                         new Dictionary<string, string> { { "Value", "NameId" } })
                 }),
-                new LocalizedTemplateBinding("PartTemplate", "template/part")
+                new LocalizedTemplateBinding("PartTemplate", "template/part", referenceStyles:
+                    new Dictionary<string, string> { { "Value:Label", "Accent" } })
             };
             LocalizedNameTableBinding[] names = {
                 new LocalizedNameTableBinding("Labels",

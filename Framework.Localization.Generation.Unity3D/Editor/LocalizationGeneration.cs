@@ -7,6 +7,7 @@ using System.Text;
 using Framework.Localization.Authoring.Unity3D;
 using Framework.StringTemplate.Presentation;
 using Module.StringTemplate.Styling;
+using Module.StringTemplate.Rendering;
 using Module.Verification.Diagnostics;
 
 namespace Framework.Localization.Generation.Unity3D
@@ -17,7 +18,7 @@ namespace Framework.Localization.Generation.Unity3D
     /// </summary>
     public static class LocalizationGeneration
     {
-        private const string Contract = "localization-string-template-generation-v2";
+        private const string Contract = "localization-string-template-generation-v3";
 
         public static LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
             string admittedInputFingerprint,
@@ -62,7 +63,7 @@ namespace Framework.Localization.Generation.Unity3D
                         // parameter/component graph. Its rendered text is never published.
                         text = source.RequireAuthoredText(binding.TextKey, source.Context.SourceLocale);
                     }
-                    localizedTemplates.Add(new TemplateDefinition(binding.TemplateId, text,
+                    localizedTemplates.Add(new TemplateDefinition(binding.TemplateId, ApplyReferenceStyles(text, binding),
                         sourceId: binding.TextKey, components: binding.Components));
                 }
 
@@ -136,6 +137,7 @@ namespace Framework.Localization.Generation.Unity3D
                 {
                     writer.Write(template.TemplateId);
                     writer.Write(template.TextKey);
+                    WriteMapping(writer, template.ReferenceStyles);
                     writer.Write(template.Components.Count);
                     foreach (TemplateComponentBinding component in template.Components
                         .OrderBy(item => item.Alias, StringComparer.Ordinal))
@@ -173,6 +175,23 @@ namespace Framework.Localization.Generation.Unity3D
                 }
             });
             return new LocalizationGenerationBatch(source, fingerprint, locales, outputs);
+        }
+
+        private static string ApplyReferenceStyles(string source, LocalizedTemplateBinding binding)
+        {
+            if (binding.ReferenceStyles.Count == 0) return source;
+            TemplateDocument parsed = TemplateParser.Parse(source);
+            if (!parsed.IsValid) return source; // The normal compiler reports the authored error.
+            StringBuilder styled = new StringBuilder(source);
+            for (int index = parsed.References.Count - 1; index >= 0; index--)
+            {
+                ReferenceSegment reference = parsed.References[index];
+                if (reference.StyleId != null ||
+                    !binding.ReferenceStyles.TryGetValue(reference.ReferenceId, out string styleId))
+                    continue;
+                styled.Insert(reference.Span.Offset + reference.Span.Length - 1, "|" + styleId);
+            }
+            return styled.ToString();
         }
 
         /// <summary>Resolve literal author text for a product name or fixed text. A missing

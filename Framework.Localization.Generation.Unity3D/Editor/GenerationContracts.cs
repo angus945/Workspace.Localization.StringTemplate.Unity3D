@@ -14,9 +14,13 @@ namespace Framework.Localization.Generation.Unity3D
         public string TemplateId { get; }
         public string TextKey { get; }
         public IReadOnlyList<TemplateComponentBinding> Components { get; }
+        /// <summary>Exact unstyled scalar reference ID to product-selected StyleId.
+        /// Authored explicit styles take precedence; no value or format is re-evaluated.</summary>
+        public IReadOnlyDictionary<string, string> ReferenceStyles { get; }
 
         public LocalizedTemplateBinding(string templateId, string textKey,
-            IEnumerable<TemplateComponentBinding> components = null)
+            IEnumerable<TemplateComponentBinding> components = null,
+            IReadOnlyDictionary<string, string> referenceStyles = null)
         {
             if (string.IsNullOrWhiteSpace(templateId) || string.IsNullOrWhiteSpace(textKey))
                 throw new ArgumentException("Template identity and authored text key are required.");
@@ -26,6 +30,9 @@ namespace Framework.Localization.Generation.Unity3D
                 Array.Empty<TemplateComponentBinding>()).ToArray());
             if (Components.Any(component => component == null))
                 throw new ArgumentException("Composite bindings cannot be null.", nameof(components));
+            ReferenceStyles = new ReadOnlyDictionary<string, string>(
+                (referenceStyles ?? new Dictionary<string, string>()).ToDictionary(
+                    item => item.Key, item => item.Value, StringComparer.Ordinal));
         }
     }
 
