@@ -4,14 +4,14 @@ Editor-only optional workflow for **static localized text generation**. The call
 
 ## Use
 
-`LocalizationGeneration.Generate(context, admittedInputFingerprint, templates, names, requests)`
+`LocalizationGeneration.Generate(context, admittedInputFingerprint, templates, names, requests, untranslatedLabel)`
 
 - `LocalizedTemplateBinding`: engine TemplateId, canonical text key and existing TemplateComponentBinding objects. The same explicit composite structure is used for each locale; translated templates may reorder references.
 - `LocalizedNameTableBinding`: engine table identity and mapping from opaque lookup IDs to canonical text keys. Each locale gets a real engine NameTable with exact localized text.
 - `StaticLocalizationRequest`: output key, TemplateId and existing immutable ParameterValues from the caller's formal admission. No second gameplay parameter parser.
 - `LocalizationGenerationBatch`: one complete batch with source identity, input fingerprint, configured locales and successful engine PresentationRenderResult values. Rendered styled text and leaf occurrence provenance are retained without a parallel representation.
 
-Download is an independent explicit operation of the Authoring Framework. Generation synchronously loads its accepted local source. A missing source or exact required translation, malformed workbook, compiler error, or failed render prevents any batch from being returned. An empty request set is an explicit complete empty output set, not a fallback. The caller supplies only the requested complete catalog generation scope.
+Download is an independent explicit operation of the Authoring Framework. Generation synchronously loads its accepted local source. Missing translation values are explicitly publishable as `untranslatedLabel [authored-key]`; they are never written to canonical authoring. Missing name values appear at their exact lookup occurrence. A missing template (including a component) produces a literal diagnostic for the affected root; the authored source is used for structural and typed validation only and is never emitted in place of the translation. A missing authored identity or source text, malformed workbook, compiler error, or failed render still prevents any batch from being returned. `ResolveLocalizedText` applies the same exact-locale policy to product literal names/fixed text. An empty request set is an explicit complete empty output set, not a fallback. The caller supplies only the requested complete catalog generation scope.
 
 FormatDefinition columns: FormatId, RuleId, StaticParameters. StyleDefinition columns: StyleId, Color, Bold, Italic, Underline, Strikethrough, SizeScale, ExtraTags. Source row identity is retained. Blank unchecked rows and optional trailing empty cells are accepted as worksheet shape; bool values use TRUE/FALSE/empty and decimals are invariant. Preview is not semantic input. Existing compiler validates identities, converters, styles, explicit composite graph, and references. The optional condition-based Composite worksheet is not a supported authoring grammar. No locale alias or conditional expression language is introduced. This version uses the engine's default converter registry and existing invariant numeric policy.
 
@@ -23,7 +23,7 @@ The adopter supplies the declared Editor Authoring Framework, StringTemplate Pre
 
 ## Validation
 
-The candidate must compile in an actual Unity Editor composition with compatible dependencies. Verify strict per-locale resolution, cross-locale all-or-nothing generation, deterministic fingerprinting and preserved occurrences. Source commit is not proof of compilation or native publication.
+The candidate must compile in an actual Unity Editor composition with compatible dependencies. Verify exact-locale missing-value markers, genuine error all-or-nothing generation, deterministic fingerprinting and preserved occurrences. Source commit is not proof of compilation or native publication.
 
 ## TMP terminal publication candidate
 

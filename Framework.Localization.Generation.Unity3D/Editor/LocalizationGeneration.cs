@@ -17,17 +17,19 @@ namespace Framework.Localization.Generation.Unity3D
     /// </summary>
     public static class LocalizationGeneration
     {
-        private const string Contract = "localization-string-template-generation-v1";
+        private const string Contract = "localization-string-template-generation-v2";
 
         public static LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
             string admittedInputFingerprint,
             IEnumerable<LocalizedTemplateBinding> templates,
             IEnumerable<LocalizedNameTableBinding> names,
-            IEnumerable<StaticLocalizationRequest> requests)
+            IEnumerable<StaticLocalizationRequest> requests, string untranslatedLabel)
         {
             if (string.IsNullOrWhiteSpace(admittedInputFingerprint))
                 throw new ArgumentException("The admitted external snapshot fingerprint is required.",
                     nameof(admittedInputFingerprint));
+            if (string.IsNullOrWhiteSpace(untranslatedLabel))
+                throw new ArgumentException("An explicit untranslated label is required.", nameof(untranslatedLabel));
             LocalizedTemplateBinding[] templateList = OrderedUnique(templates,
                 item => item.TemplateId, "template");
             LocalizedNameTableBinding[] nameList = OrderedUnique(names,
@@ -42,15 +44,62 @@ namespace Framework.Localization.Generation.Unity3D
             ConverterRegistry converters = ConverterRegistry.CreateDefault();
             List<LocalizedGenerationOutput> outputs = new List<LocalizedGenerationOutput>();
 
+            Dictionary<string, LocalizedTemplateBinding> byTemplate =
+                templateList.ToDictionary(binding => binding.TemplateId, StringComparer.Ordinal);
+            Dictionary<string, CanonicalTerm> byKey =
+                source.AuthoredTerms.ToDictionary(term => term.Key, StringComparer.Ordinal);
             foreach (string locale in locales)
             {
-                TemplateDefinition[] localizedTemplates = templateList.Select(binding =>
-                    new TemplateDefinition(binding.TemplateId,
-                        source.RequireAuthoredText(binding.TextKey, locale),
-                        sourceId: binding.TextKey, components: binding.Components)).ToArray();
+                Dictionary<string, string> missingTemplates = new Dictionary<string, string>(StringComparer.Ordinal);
+                List<TemplateDefinition> localizedTemplates = new List<TemplateDefinition>();
+                foreach (LocalizedTemplateBinding binding in templateList)
+                {
+                    string text = ExactText(source, byKey, binding.TextKey, locale);
+                    if (string.IsNullOrWhiteSpace(text))
+                    {
+                        missingTemplates.Add(binding.TemplateId, binding.TextKey);
+                        // The authored source is used ONLY to validate the template and its
+                        // parameter/component graph. Its rendered text is never published.
+                        text = source.RequireAuthoredText(binding.TextKey, source.Context.SourceLocale);
+                    }
+                    localizedTemplates.Add(new TemplateDefinition(binding.TemplateId, text,
+                        sourceId: binding.TextKey, components: binding.Components));
+                }
+
+                // A missing composite leaf cannot satisfy the exact per-locale component
+                // binding schema as a literal child. Validate the real graph above and
+                // emit one explicit literal diagnostic for the affected root instead.
+                Dictionary<string, string> markers = new Dictionary<string, string>(StringComparer.Ordinal);
+                HashSet<string> usedIds = new HashSet<string>(byTemplate.Keys, StringComparer.Ordinal);
+                int markerIndex = 0;
+                foreach (string root in requestList.Select(request => request.TemplateId).Distinct(StringComparer.Ordinal))
+                {
+                    SortedSet<string> missing = new SortedSet<string>(StringComparer.Ordinal);
+                    HashSet<string> visited = new HashSet<string>(StringComparer.Ordinal);
+                    Stack<string> pending = new Stack<string>();
+                    pending.Push(root);
+                    while (pending.Count != 0)
+                    {
+                        string id = pending.Pop();
+                        if (!visited.Add(id) || !byTemplate.TryGetValue(id, out LocalizedTemplateBinding binding))
+                            continue; // Unknown child/root is rejected by compile/render.
+                        if (missingTemplates.TryGetValue(id, out string key)) missing.Add(key);
+                        foreach (TemplateComponentBinding component in binding.Components)
+                            pending.Push(component.TemplateId);
+                    }
+                    if (missing.Count == 0) continue;
+                    string markerId;
+                    do { markerId = "Localization.Untranslated." + (markerIndex++).ToString(System.Globalization.CultureInfo.InvariantCulture); }
+                    while (!usedIds.Add(markerId));
+                    string marker = string.Join(" ", missing.Select(key => MissingText(untranslatedLabel, key)));
+                    localizedTemplates.Add(new TemplateDefinition(markerId,
+                        marker.Replace("{", "{{").Replace("}", "}}"), sourceId: markerId));
+                    markers.Add(root, markerId);
+                }
+
                 NameTable[] nameTables = nameList.Select(binding => new NameTable(binding.TableId,
                     binding.TextKeys.Select(cell => new KeyValuePair<string, string>(cell.Key,
-                        source.RequireAuthoredText(cell.Value, locale))))).ToArray();
+                        LocalizedText(source, byKey, cell.Value, locale, untranslatedLabel))))).ToArray();
                 PresentationContext displayContext = new PresentationContext(nameTables);
                 PresentationCompilationResult compiled = PresentationCompiler.Compile(
                     localizedTemplates, formats, styles, converters);
@@ -63,6 +112,12 @@ namespace Framework.Localization.Generation.Unity3D
                         compiled.Library, request.TemplateId, request.Parameters, displayContext);
                     if (!rendered.IsSuccess)
                         throw Rejected(locale, "render " + request.Key, rendered.Diagnostics);
+                    if (markers.TryGetValue(request.TemplateId, out string markerId))
+                    {
+                        rendered = PresentationRenderer.Render(compiled.Library, markerId, request.Parameters, displayContext);
+                        if (!rendered.IsSuccess)
+                            throw Rejected(locale, "untranslated marker " + request.Key, rendered.Diagnostics);
+                    }
                     outputs.Add(new LocalizedGenerationOutput(request.Key, locale, rendered));
                 }
             }
@@ -73,6 +128,7 @@ namespace Framework.Localization.Generation.Unity3D
             string fingerprint = Hash(writer =>
             {
                 writer.Write(Contract);
+                writer.Write(untranslatedLabel);
                 writer.Write(source.Fingerprint);
                 writer.Write(admittedInputFingerprint);
                 writer.Write(templateList.Length);
@@ -118,6 +174,40 @@ namespace Framework.Localization.Generation.Unity3D
             });
             return new LocalizationGenerationBatch(source, fingerprint, locales, outputs);
         }
+
+        /// <summary>Resolve literal author text for a product name or fixed text. A missing
+        /// translation value is a visible terminal diagnostic, not source-locale fallback.
+        /// Missing identities, invalid source text, and unconfigured locales remain errors.</summary>
+        public static string ResolveLocalizedText(LocalizationTemplateSourceSnapshot source,
+            string key, string locale, string untranslatedLabel)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (string.IsNullOrWhiteSpace(untranslatedLabel))
+                throw new ArgumentException("An explicit untranslated label is required.", nameof(untranslatedLabel));
+            return LocalizedText(source, source.AuthoredTerms.ToDictionary(term => term.Key, StringComparer.Ordinal),
+                key, locale, untranslatedLabel);
+        }
+
+        private static string ExactText(LocalizationTemplateSourceSnapshot source,
+            IReadOnlyDictionary<string, CanonicalTerm> byKey, string key, string locale)
+        {
+            if (!byKey.TryGetValue(key, out CanonicalTerm term))
+                throw new InvalidDataException("Required authored text key is missing: " + key);
+            if (locale == source.Context.SourceLocale)
+                return source.RequireAuthoredText(key, locale);
+            if (locale == null || !source.Context.GeneratedLocales.Contains(locale, StringComparer.Ordinal))
+                throw new InvalidDataException("Locale is not configured for template text: " + locale);
+            return term.Translations.TryGetValue(locale, out string text) ? text : string.Empty;
+        }
+
+        private static string LocalizedText(LocalizationTemplateSourceSnapshot source,
+            IReadOnlyDictionary<string, CanonicalTerm> byKey, string key, string locale, string label)
+        {
+            string text = ExactText(source, byKey, key, locale);
+            return string.IsNullOrWhiteSpace(text) ? MissingText(label, key) : text;
+        }
+
+        private static string MissingText(string label, string key) => label + " [" + key + "]";
 
         private static T[] OrderedUnique<T>(IEnumerable<T> values, Func<T, string> key, string role)
             where T : class

@@ -83,16 +83,41 @@ namespace Framework.Localization.Generation.Unity3D.Tests
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task MissingTranslationOrLateLocaleCompilerFailureRejectsWholeBatch(bool invalidTemplate)
+        [TestCase("name/item")]
+        [TestCase("template/root")]
+        [TestCase("template/part")]
+        public async Task MissingTranslationPublishesExactDiagnosticWithoutChangingAuthorText(string missingKey)
         {
             using (LocalizationAuthoringSession session = CreateSession())
             {
                 LocalizationCatalogContext context = session.ForCatalog("generation-fixture");
                 await PrepareSource(context,
-                    japaneseTemplate: invalidTemplate ? "{Part}/{Amount:MissingFormat}" : "{Amount:Default}/{Part}/{Part}",
-                    japaneseName: invalidTemplate ? "名前" : string.Empty);
+                    japaneseTemplate: missingKey == "template/root" ? string.Empty : "{Amount:Default}/{Part}/{Part}",
+                    japaneseName: missingKey == "name/item" ? string.Empty : "名前",
+                    japanesePart: missingKey == "template/part" ? string.Empty : "[{Value:Label|Accent}]");
+                TmpGeneratedPublicationCandidate candidate = TmpLocalizationGeneration.PreparePublication(
+                    Generate(context, 2), Array.Empty<string>());
+                Assert.That(candidate.Outputs.Count, Is.EqualTo(2));
+                TmpLocalizedOutput japanese = candidate.Outputs.Single(output => output.Locale == "ja-JP");
+                string marker = "未翻譯 [" + missingKey + "]";
+                Assert.That(japanese.PlainText, missingKey == "name/item"
+                    ? Is.EqualTo("2/[" + marker + "]/[" + marker + "]")
+                    : Is.EqualTo(marker));
+                if (missingKey != "name/item") Assert.That(japanese.Occurrences, Is.Empty);
+                Assert.That(candidate.Outputs.Single(output => output.Locale == "en").PlainText,
+                    Is.EqualTo("😀[A<sprite=1>\\u0041] 2"));
+                Assert.That(CanonicalCsvCatalogBatch.ReadTerms(context).Single(term => term.Key == missingKey)
+                    .Translations["ja-JP"], Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task LateLocaleCompilerFailureStillRejectsWholeBatch()
+        {
+            using (LocalizationAuthoringSession session = CreateSession())
+            {
+                LocalizationCatalogContext context = session.ForCatalog("generation-fixture");
+                await PrepareSource(context, japaneseTemplate: "{Part}/{Amount:MissingFormat}");
                 InvalidDataException rejected = Assert.Throws<InvalidDataException>(() => Generate(context, 2));
                 Assert.That(rejected.Message, Does.Contain("ja-JP"));
                 Assert.That(CanonicalCsvCatalogBatch.ReadTerms(context)
@@ -163,11 +188,12 @@ namespace Framework.Localization.Generation.Unity3D.Tests
         }
 
         private static async Task PrepareSource(LocalizationCatalogContext context,
-            string japaneseTemplate = "{Amount:Default}/{Part}/{Part}", string japaneseName = "名前")
+            string japaneseTemplate = "{Amount:Default}/{Part}/{Part}", string japaneseName = "名前",
+            string japanesePart = "[{Value:Label|Accent}]")
         {
             CanonicalBatchDecision[] decisions = {
                 Term("template/root", "😀{Part} {Amount:Default}", japaneseTemplate),
-                Term("template/part", "[{Value:Label|Accent}]", "[{Value:Label|Accent}]"),
+                Term("template/part", "[{Value:Label|Accent}]", japanesePart),
                 Term("name/item", "A<sprite=1>\\u0041", japaneseName)
             };
             CanonicalCsvCatalogBatch.Commit(CanonicalCsvCatalogBatch.Prepare(context, decisions),
@@ -209,7 +235,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
             };
             if (reverseParameters) Array.Reverse(parameters);
             return LocalizationGeneration.Generate(context, "admitted-fixture", templates, names,
-                new[] { new StaticLocalizationRequest("generated/result", "Root", new ParameterValues(parameters)) });
+                new[] { new StaticLocalizationRequest("generated/result", "Root", new ParameterValues(parameters)) }, "未翻譯");
         }
 
         private sealed class FixtureWorksheetProvider : ILocalizationWorksheetProvider
