@@ -1,0 +1,15 @@
+{
+  "name": "Framework.Localization.Generation.Unity3D",
+  "rootNamespace": "Framework.Localization.Generation.Unity3D",
+  "references": [
+    "Framework.Localization.Authoring.Unity3D",
+    "Framework.StringTemplate.Presentation",
+    "Module.StringTemplate.Rendering",
+    "Module.StringTemplate.Styling",
+    "Module.Verification.Diagnostics"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false
+}
