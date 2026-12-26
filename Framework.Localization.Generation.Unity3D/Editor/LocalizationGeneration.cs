@@ -8,7 +8,7 @@ using Framework.Localization.Authoring.Unity3D;
 using Framework.StringTemplate.Presentation;
 using Module.StringTemplate.Styling;
 using Module.StringTemplate.Rendering;
-using Module.Verification.Diagnostics;
+using Module.Diagnostics.Contracts;
 
 namespace Framework.Localization.Generation.Unity3D
 {
