@@ -211,8 +211,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
         private static async Task DownloadWorkbook(LocalizationCatalogContext context,
             string color = "#123456", string bold = "TRUE")
         {
-            using (LocalizationEditorComposition.BindWorksheetProvider(new FixtureWorksheetProvider(color, bold)))
-                await LocalizationTemplateSources.DownloadAsync(context);
+            await LocalizationTemplateSources.DownloadAsync(context, new FixtureWorksheetProvider(color, bold));
         }
 
         private static LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
