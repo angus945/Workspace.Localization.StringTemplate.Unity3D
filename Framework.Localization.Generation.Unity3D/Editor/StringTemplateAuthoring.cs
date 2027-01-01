@@ -28,6 +28,7 @@ namespace Framework.Localization.Generation.Unity3D
             this.saveAddress = saveAddress ?? throw new ArgumentNullException(nameof(saveAddress));
         }
 
+        public LocalizationSourceGroup Group => LocalizationSourceGroup.Integration;
         public string SourceId => source.SourceId;
         public string Label => "字串模板 · String Template";
         public string DownloadScope => "2 張表 · 格式與樣式";

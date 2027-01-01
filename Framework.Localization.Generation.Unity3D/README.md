@@ -5,6 +5,7 @@ Editor-only optional workflow for **static localized text generation**. The call
 ## Independent settings source
 
 Register `StringTemplateAuthoring(source, provider, saveAddress)` in the project's authoring session.
+The panel declares `LocalizationSourceGroup.Integration` and supports independent download and review.
 Supply `StringTemplateSource(id, directory, readAddress)` with a unique stable ID and a dedicated
 directory, independent of any catalog. Use the same source for every consuming generator.
 The project persists the address. The provider owns credential selection. The panel exposes
