@@ -20,7 +20,7 @@ namespace Framework.Localization.Generation.Unity3D
     {
         private const string Contract = "localization-string-template-generation-v3";
 
-        public static LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
+        public static LocalizationGenerationBatch Generate(LocalizationTemplateSourceSnapshot source,
             string admittedInputFingerprint,
             IEnumerable<LocalizedTemplateBinding> templates,
             IEnumerable<LocalizedNameTableBinding> names,
@@ -38,10 +38,10 @@ namespace Framework.Localization.Generation.Unity3D
             StaticLocalizationRequest[] requestList = OrderedUnique(requests,
                 item => item.Key, "generated key");
 
-            LocalizationTemplateSourceSnapshot source = LocalizationTemplateSources.Load(context);
+            LocalizationCatalogContext context = source.Context;
             string[] locales = new[] { context.SourceLocale }.Concat(context.GeneratedLocales).ToArray();
-            FormatDefinition[] formats = TemplateWorkbookAdmission.ReadFormats(source);
-            StyleDefinition[] styles = TemplateWorkbookAdmission.ReadStyles(source);
+            FormatDefinition[] formats = TemplateWorkbookAdmission.ReadFormats(source.Workbook);
+            StyleDefinition[] styles = TemplateWorkbookAdmission.ReadStyles(source.Workbook);
             ConverterRegistry converters = ConverterRegistry.CreateDefault();
             List<LocalizedGenerationOutput> outputs = new List<LocalizedGenerationOutput>();
 

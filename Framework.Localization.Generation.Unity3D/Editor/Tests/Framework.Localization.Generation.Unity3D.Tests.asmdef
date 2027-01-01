@@ -6,6 +6,7 @@
     "Framework.Localization.Authoring.Unity3D",
     "Framework.StringTemplate.Presentation",
     "Module.StringTemplate.Rendering",
+    "Module.Localization.TranslationTables",
     "Module.StringTemplate.Styling"
   ],
   "includePlatforms": [

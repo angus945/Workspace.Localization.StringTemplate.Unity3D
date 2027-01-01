@@ -13,12 +13,14 @@ namespace Framework.Localization.Generation.Unity3D.Tests
     public sealed class LocalizationGenerationInvariantTests
     {
         private string root;
+        private StringTemplateSource source;
 
         [SetUp]
         public void SetUp()
         {
             root = Path.Combine(LocalizationCsvPathUtility.ProjectRoot, "Temp",
                 "LocalizedGeneration-" + Guid.NewGuid().ToString("N"));
+            source = new StringTemplateSource("fixture-templates", Path.Combine(root, "Definitions"), () => "fixture-workbook");
             new CanonicalCsvLocalizationSourceAdapter().Export(new LocalizationCsvExportRequest {
                 CatalogId = "generation-fixture", SourceLocale = "en", OutputRoot = root
             });
@@ -141,17 +143,17 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                 Assert.That(first.GenerationFingerprint, Is.EqualTo(equivalent.GenerationFingerprint));
                 Assert.That(first.Plan.Fingerprint, Is.EqualTo(equivalent.Plan.Fingerprint));
                 Assert.DoesNotThrow(() => LocalizationTemplateSources.RequireCurrentGeneratedPublication(
-                    first.Plan, equivalent.GenerationFingerprint, owned));
+                    first.Plan, source, equivalent.GenerationFingerprint, owned));
 
                 // The external receipt is unchanged, but an actual typed value differs.
                 TmpGeneratedPublicationCandidate changed =
                     TmpLocalizationGeneration.PreparePublication(Generate(context, 3), owned);
                 Assert.That(changed.GenerationFingerprint, Is.Not.EqualTo(first.GenerationFingerprint));
                 Assert.Throws<InvalidOperationException>(() =>
-                    LocalizationTemplateSources.RequireCurrentGeneratedPublication(first.Plan,
+                    LocalizationTemplateSources.RequireCurrentGeneratedPublication(first.Plan, source,
                         changed.GenerationFingerprint, owned));
 
-                await DownloadWorkbook(context, color: "#654321");
+                await DownloadWorkbook(color: "#654321");
                 Assert.Throws<InvalidOperationException>(() =>
                     TmpLocalizationGeneration.PreparePublication(firstBatch, owned));
             }
@@ -164,8 +166,8 @@ namespace Framework.Localization.Generation.Unity3D.Tests
             {
                 LocalizationCatalogContext context = session.ForCatalog("generation-fixture");
                 await PrepareSource(context);
-                await DownloadWorkbook(context, bold: "invalid");
-                InvalidDataException error = Assert.Throws<InvalidDataException>(() => Generate(context, 2));
+                InvalidDataException error = Assert.ThrowsAsync<InvalidDataException>(() => DownloadWorkbook(bold: "invalid"));
+                Assert.DoesNotThrow(() => Generate(context, 2));
                 Assert.That(error.Message, Does.Contain("StyleDefinition row 2").And.Contain("Bold"));
             }
         }
@@ -180,14 +182,13 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                     new LocalizationCatalogConfiguration {
                         Id = "generation-fixture", DisplayName = "Generation fixture",
                         Enabled = true, SourceBindingId = "csv",
-                        OutputRoot = root, MasterTableOutputPath = root + "-master.csv",
-                        TemplateWorkbookAddress = "fixture-workbook"
+                        OutputRoot = root, MasterTableOutputPath = root + "-master.csv"
                     }
                 }
             });
         }
 
-        private static async Task PrepareSource(LocalizationCatalogContext context,
+        private async Task PrepareSource(LocalizationCatalogContext context,
             string japaneseTemplate = "{Amount:Default}/{Part}/{Part}", string japaneseName = "名前",
             string japanesePart = "[{Value:Label}]")
         {
@@ -198,7 +199,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
             };
             CanonicalCsvCatalogBatch.Commit(CanonicalCsvCatalogBatch.Prepare(context, decisions),
                 decision => true);
-            await DownloadWorkbook(context);
+            await DownloadWorkbook();
         }
 
         private static CanonicalBatchDecision Term(string key, string en, string ja) =>
@@ -208,13 +209,13 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                 Translations = new Dictionary<string, string> { { "ja-JP", ja } }
             };
 
-        private static async Task DownloadWorkbook(LocalizationCatalogContext context,
+        private async Task DownloadWorkbook(
             string color = "#123456", string bold = "TRUE")
         {
-            await LocalizationTemplateSources.DownloadAsync(context, new FixtureWorksheetProvider(color, bold));
+            await source.ConfirmAsync(await source.PreviewAsync(new FixtureWorksheetProvider(color, bold)));
         }
 
-        private static LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
+        private LocalizationGenerationBatch Generate(LocalizationCatalogContext context,
             long amount, bool reverseParameters = false)
         {
             LocalizedTemplateBinding[] templates = {
@@ -234,7 +235,7 @@ namespace Framework.Localization.Generation.Unity3D.Tests
                 new KeyValuePair<string, PresentationValue>("Amount", PresentationValue.FromInteger(amount))
             };
             if (reverseParameters) Array.Reverse(parameters);
-            return LocalizationGeneration.Generate(context, "admitted-fixture", templates, names,
+            return LocalizationGeneration.Generate(LocalizationTemplateSources.Load(context, source), "admitted-fixture", templates, names,
                 new[] { new StaticLocalizationRequest("generated/result", "Root", new ParameterValues(parameters)) }, "未翻譯");
         }
 

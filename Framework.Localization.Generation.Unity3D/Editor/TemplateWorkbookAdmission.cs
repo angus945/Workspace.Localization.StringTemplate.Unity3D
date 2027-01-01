@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using Framework.Localization.Authoring.Unity3D;
 using Framework.StringTemplate.Presentation;
 using Module.StringTemplate.Styling;
 
@@ -13,7 +12,7 @@ namespace Framework.Localization.Generation.Unity3D
     // into the template engine's existing definition types, not another compiler.
     internal static class TemplateWorkbookAdmission
     {
-        public static FormatDefinition[] ReadFormats(LocalizationTemplateSourceSnapshot source)
+        public static FormatDefinition[] ReadFormats(StringTemplateSource.Workbook source)
         {
             const string sheet = "FormatDefinition";
             IReadOnlyList<IReadOnlyList<string>> rows = source.FormatRows;
@@ -33,7 +32,7 @@ namespace Framework.Localization.Generation.Unity3D
             return definitions.ToArray();
         }
 
-        public static StyleDefinition[] ReadStyles(LocalizationTemplateSourceSnapshot source)
+        public static StyleDefinition[] ReadStyles(StringTemplateSource.Workbook source)
         {
             const string sheet = "StyleDefinition";
             IReadOnlyList<IReadOnlyList<string>> rows = source.StyleRows;
